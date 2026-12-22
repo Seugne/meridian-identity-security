@@ -1,0 +1,48 @@
+{
+  "cases": [
+    [
+      "Audit des identités Active Directory",
+      "Samba AD · inventaire LDAP",
+      "Un groupe de lecture financière appartenait au groupe des administrateurs du domaine. Une revue limitée aux personnes directement inscrites aurait laissé passer ce droit hérité.",
+      "Examiner les appartenances transitives et rapprocher les comptes de leur propriétaire RH avant toute révocation."
+    ],
+    [
+      "Authentification des applications",
+      "Keycloak · OpenID Connect · SAML",
+      "Les traces de configuration de l’ERP indiquaient une réponse OIDC de type token. Celles de la finance montraient une demande SAML non signée. Les deux applications demandaient des contrôles différents.",
+      "Distinguer les paramètres déclarés du comportement observé. Vérifier séparément le flux de connexion, la validation des messages et le refus des accès hors périmètre."
+    ],
+    [
+      "Fédération avec un partenaire",
+      "Keycloak · OIDC · MFA",
+      "Le portail ERP devait accepter les identités d’un partenaire sans les importer dans l’annuaire interne. Le travail portait sur le rattachement des comptes, la portée des rôles et les exigences MFA.",
+      "Contrôler la collision des identités et comparer les applications effectivement accessibles au périmètre du rôle externe."
+    ],
+    [
+      "Gestion des accès privilégiés",
+      "OpenBao · PostgreSQL",
+      "Le coffre centralise la distribution et la rotation des identifiants privilégiés. La rotation ne retire aucune appartenance de groupe déjà inscrite dans l’annuaire.",
+      "Traiter les habilitations excessives dans la revue des droits et contrôler le cycle de vie des secrets dans le coffre."
+    ],
+    [
+      "Gouvernance du cycle de vie",
+      "Python · rapprochement RH · séparation des tâches",
+      "Le rapprochement par identifiant RH a traité une arrivée, une mobilité et un départ. Une révocation décidée en revue a été suivie séparément. Le second passage n’a ajouté aucune action.",
+      "Comparer les états avant et après, puis vérifier qu’une seconde exécution sur les mêmes données ne crée pas de changements supplémentaires."
+    ],
+    [
+      "Détection et réponse à incident",
+      "Wazuh · Samba · journalisation",
+      "Huit échecs ont produit huit alertes individuelles. Après réglage, une alerte a regroupé six événements sur un même poste. Le journal de réponse annonçait une désactivation alors que le compte restait actif. Deux lectures ont ensuite confirmé sa désactivation.",
+      "Distinguer événement, alerte et état réel. Le délai exact de détection du changement de groupe et la couverture Kerberos après la demande réussie restent à confirmer."
+    ]
+  ],
+  "offsets": [
+    0.0,
+    115.773,
+    233.004,
+    353.324,
+    467.931,
+    578.729
+  ]
+}

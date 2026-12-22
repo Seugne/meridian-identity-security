@@ -1,0 +1,20 @@
+name: Portfolio checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -v
+      - name: Validate container and served page
+        run: |
+          docker build -t meridian:ci .
+          docker run --detach --read-only --cap-drop=ALL --security-opt=no-new-privileges --name meridian-ci -p 127.0.0.1:8088:8080 meridian:ci
+          trap 'docker rm -f meridian-ci' EXIT
+          curl --retry 8 --retry-connrefused -fsS http://127.0.0.1:8088/ -o /tmp/page.html
+          cmp index.html /tmp/page.html

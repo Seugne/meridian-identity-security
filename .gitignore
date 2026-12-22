@@ -1,0 +1,17 @@
+*
+!/.gitignore
+!/.dockerignore
+!/README.md
+!/index.html
+!/Dockerfile
+!/docs/
+!/docs/*.md
+!/build.py
+!/dashboard.template
+!/cases.json
+!/docs/preview.png
+!/tests/
+!/tests/test_public.py
+!/.github/
+!/.github/workflows/
+!/.github/workflows/check.yml

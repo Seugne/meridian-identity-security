@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meridian · Sécurité des identités</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142e38;background:#f4f6f5;font:16px/1.53 system-ui,sans-serif}header,section{background:#102e36;color:white}
+main,header>div,footer{max-width:1180px;margin:auto;padding:0 4%}header>div,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header>div{height:74px}strong{font-size:23px;letter-spacing:-.7px}strong:before{content:'◩';color:#6de2be;margin-right:10px}small,label{font:600 12px/1.45 monospace;letter-spacing:1.2px;text-transform:uppercase}
+h1{font-size:clamp(34px,4.6vw,58px);letter-spacing:-.05em;line-height:1.06;margin:32px 0 12px}p{margin:9px 0 16px}main>p,footer{color:#4b6067}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:25px 0 18px}button{font:600 14px system-ui;color:inherit;cursor:pointer;background:white;border:1px solid #cdd8d8;padding:11px 15px;border-radius:7px}
+button:hover{border-color:#0a776a}button[aria-pressed=true]{background:#10685f;color:white}button:focus-visible{outline:3px solid orange}
+section,article{padding:clamp(20px,3vw,34px);border-radius:14px}section{display:grid;grid-template-columns:1.1fr 1fr;gap:38px;align-items:center}section small,section b{color:#75edcd}section p{color:#d0e1e1;font-size:15px}
+h2{font-size:28px;line-height:1.2;letter-spacing:-.8px;margin:12px 0}article{background:white;border:1px solid #d5dddd;margin:16px 0}article small{color:#00695c}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:28px}h3{margin:0 0 6px;font-size:17px}article p{margin:0}section button{background:#244750;border-color:#58747a}
+#chart{background:#1b3e46;border-radius:10px;padding:22px}#chart div{margin:8px 0}#chart small{font-size:11px}progress{width:100%;height:13px;accent-color:#74e9c3}
+.tick{display:flex;align-items:center;gap:8px;font:13px monospace}.tick span{min-width:45px}.tick i{height:8px;background:#74e9c3;border-radius:4px;min-width:3px}.tick em{font-style:normal;white-space:nowrap}
+footer{padding-top:10px;padding-bottom:24px;font-size:13px}#chart button{margin:3px 4px 3px 0}#chart p{margin-bottom:0}
+@media(max-width:700px){section,.grid{grid-template-columns:1fr;gap:18px}nav button{flex:1;padding:10px}header small{font-size:10px}header>div{height:auto;padding-block:14px}#chart{padding:14px}}
+</style>
+<header><div><strong>Meridian</strong><small>Identity Security &nbsp; / &nbsp; ECE Paris</small></div></header>
+<main><h1>Du droit accordé à sa révocation</h1><p>Six études de cas pour examiner les accès, suivre les changements et vérifier la réponse à un incident.</p>
+<nav aria-label="Choisir une étude"></nav>
+<section><div><small id="ref"></small><h2 id="heading"></h2><p id="question"></p><b id="metric"></b></div><div id="chart" aria-live="polite"></div></section>
+<article><div class="row"><small id="stack"></small></div><hr style="border:0;border-top:1px solid #dce5e4;margin:16px 0"><div class="grid"><div><h3>Constat du laboratoire</h3><p id="obs"></p></div><div><h3>Décision de sécurité</h3><p id="rec"></p></div></div></article>
+</main><footer><span>Alain Beaudry Seugne Kamdem · M2 Cybersécurité</span><span>Données locales · Aucune connexion au domaine</span></footer>
+<script>
+const data={"cases": [["Audit des identités Active Directory", "Samba AD · inventaire LDAP", "Un groupe de lecture financière appartenait au groupe des administrateurs du domaine. Une revue limitée aux personnes directement inscrites aurait laissé passer ce droit hérité.", "Examiner les appartenances transitives et rapprocher les comptes de leur propriétaire RH avant toute révocation."], ["Authentification des applications", "Keycloak · OpenID Connect · SAML", "Les traces de configuration de l’ERP indiquaient une réponse OIDC de type token. Celles de la finance montraient une demande SAML non signée. Les deux applications demandaient des contrôles différents.", "Distinguer les paramètres déclarés du comportement observé. Vérifier séparément le flux de connexion, la validation des messages et le refus des accès hors périmètre."], ["Fédération avec un partenaire", "Keycloak · OIDC · MFA", "Le portail ERP devait accepter les identités d’un partenaire sans les importer dans l’annuaire interne. Le travail portait sur le rattachement des comptes, la portée des rôles et les exigences MFA.", "Contrôler la collision des identités et comparer les applications effectivement accessibles au périmètre du rôle externe."], ["Gestion des accès privilégiés", "OpenBao · PostgreSQL", "Le coffre centralise la distribution et la rotation des identifiants privilégiés. La rotation ne retire aucune appartenance de groupe déjà inscrite dans l’annuaire.", "Traiter les habilitations excessives dans la revue des droits et contrôler le cycle de vie des secrets dans le coffre."], ["Gouvernance du cycle de vie", "Python · rapprochement RH · séparation des tâches", "Le rapprochement par identifiant RH a traité une arrivée, une mobilité et un départ. Une révocation décidée en revue a été suivie séparément. Le second passage n’a ajouté aucune action.", "Comparer les états avant et après, puis vérifier qu’une seconde exécution sur les mêmes données ne crée pas de changements supplémentaires."], ["Détection et réponse à incident", "Wazuh · Samba · journalisation", "Huit échecs ont produit huit alertes individuelles. Après réglage, une alerte a regroupé six événements sur un même poste. Le journal de réponse annonçait une désactivation alors que le compte restait actif. Deux lectures ont ensuite confirmé sa désactivation.", "Distinguer événement, alerte et état réel. Le délai exact de détection du changement de groupe et la couverture Kerberos après la demande réussie restent à confirmer."]], "offsets": [0.0, 115.773, 233.004, 353.324, 467.931, 578.729]}, el=id=>document.getElementById(id);
+const labels=['Annuaire','SSO','Partenaires','Coffre','Gouvernance','Détection'];
+const examples=[
+['Un accès de lecture peut-il donner des droits d’administration ?','Exemple fictif · héritage de groupe','Lien actif','Lien retiré','Alice → Lecture finance → Administrateurs','Alice → Lecture finance','Le chemin indirect donne un privilège excessif.','Ce chemin a disparu. Vérifier les autres groupes avant de clôturer.'],
+['Les deux applications demandent-elles les mêmes vérifications ?','Configuration observée · deux protocoles','ERP','Finance','ERP · OpenID Connect','Finance · SAML','Une réponse de type token était configurée. Vérifier le flux réellement négocié.','Une requête non signée a été observée. La signature de la réponse reste un contrôle distinct.'],
+['Le rôle externe donne-t-il accès à une application interne ?','Exemple fictif · politique cible','ERP partenaire','Finance interne','Accès attendu · autorisé','Accès attendu · refusé','Le partenaire dispose du rôle ERP requis.','Le rôle partenaire ne donne aucun droit financier. Un refus effectif reste à vérifier.'],
+['Changer un secret retire-t-il un droit hérité ?','Exemple fictif · périmètre du coffre','Avant rotation','Après rotation','Secret A · droit hérité','Secret B · droit hérité','Le secret et le droit sont deux objets distincts.','Le droit persiste. Sa suppression relève de la gouvernance des groupes.'],
+['Une deuxième synchronisation modifie-t-elle encore le référentiel ?','Deux passages observés · périmètre RH','Premier passage','Second passage','3 changements de cycle de vie','0 nouvelle action','Une arrivée, une mobilité et un départ. La révocation issue de la revue est comptée séparément.','Les mêmes entrées n’ont entraîné aucun changement supplémentaire sur ce jeu de données.'],
+['Pourquoi relire l’annuaire après une action de réponse ?','Extraits anonymisés · Wazuh et Samba','Journal initial','État final','512 · compte encore actif','514 · compte désactivé','Le journal annonçait une désactivation. L’état réel contredisait cette entrée.','Deux lectures du même annuaire confirment la désactivation.']
+];
+function render(i,mode=0){
+ document.querySelectorAll('nav button').forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
+ let [title,stack,obs,rec]=data.cases[i], x=examples[i];
+ for(let [key,val] of Object.entries({heading:title,stack,obs,rec,ref:'Étude 0'+(i+1)+' / 06',question:x[0],metric:x[1]}))el(key).textContent=val;
+ let c=el('chart');c.replaceChildren();
+ let choices=x.slice(2,4);if(i===5)choices.push('Chronologie');
+ choices.forEach((v,k)=>{let b=document.createElement('button');b.textContent=v;b.setAttribute('aria-pressed',mode===k);b.onclick=()=>{render(i,k);c.children[k].focus()};c.append(b)});
+ if(mode===2){
+ c.insertAdjacentHTML('beforeend','<div><small>Six événements corrélés · temps écoulé</small></div>');
+ data.offsets.forEach((v,k)=>c.insertAdjacentHTML('beforeend','<div class="tick"><span>ID 0'+(k+1)+'</span><i style="width:'+v/10+'%"></i><em>'+v.toLocaleString('fr-FR')+' ms</em></div>'));
+ c.insertAdjacentHTML('beforeend','<p>Intervalle entre événements, distinct du délai de traitement de Wazuh.</p>');
+ }else{let h=document.createElement('h2'),p=document.createElement('p');h.textContent=x[4+mode];p.textContent=x[6+mode];c.append(h,p)}
+}
+labels.forEach((v,i)=>{let b=document.createElement('button');b.textContent='0'+(i+1)+'  '+v;b.onclick=()=>render(i);document.querySelector('nav').append(b)});render(5,2)
+</script></html>
