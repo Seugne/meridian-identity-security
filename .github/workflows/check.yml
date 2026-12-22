@@ -16,5 +16,5 @@ jobs:
           docker build -t meridian:ci .
           docker run --detach --read-only --cap-drop=ALL --security-opt=no-new-privileges --name meridian-ci -p 127.0.0.1:8088:8080 meridian:ci
           trap 'docker rm -f meridian-ci' EXIT
-          curl --retry 8 --retry-connrefused -fsS http://127.0.0.1:8088/ -o /tmp/page.html
+          curl --retry 10 --retry-all-errors --retry-delay 1 --max-time 3 -fsS http://127.0.0.1:8088/ -o /tmp/page.html
           cmp index.html /tmp/page.html
