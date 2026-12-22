@@ -4,6 +4,10 @@
 
 **Alain Beaudry Seugne Kamdem** · M2 Cybersécurité
 
+**Résultat du laboratoire.** Wazuh a enregistré huit échecs individuels sans déclencher de corrélation lors du premier essai. Après réglage, une alerte a regroupé six événements. Le journal de réponse a ensuite annoncé une désactivation alors que le compte était encore actif. La vérification finale a porté sur l’état du compte dans l’annuaire.
+
+[Résultats et limites](#résultats-et-limites) · [Lancer la démo](#lancer-la-démo) · [Exécutions GitHub Actions](../../actions)
+
 ![Interface de démonstration](docs/preview.png)
 
 ## Démo en 90 secondes
@@ -27,56 +31,47 @@ Samba AD porte les identités internes. Keycloak fédère les applications et le
 5. [Gouvernance du cycle de vie](docs/identity-governance.md) — Python · rapprochement RH · séparation des tâches
 6. [Détection et réponse à incident](docs/security-monitoring.md) — Wazuh · Samba · journalisation
 
-## Consulter la présentation
+## Résultats et limites
 
-Ouvrir index.html ou exécuter les commandes suivantes depuis la racine du dépôt.
+Les trois premières fiches présentent les constats et les objectifs de contrôle de l’annuaire, du SSO et de la fédération. Les mesures ci-dessous proviennent des fichiers conservés pour les trois autres études.
+
+| Contrôle | Observation | Interprétation |
+|---|---|---|
+| Politique ERP dans OpenBao | 2 blocs de chemin avant correction, 1 après | Il reste à comparer les chemins et les capacités pour établir les droits effectifs. |
+| Synchronisation RH | Le second passage sur les mêmes données n’a ajouté aucune action. | Ce résultat documente l’idempotence sur le scénario testé. |
+| Corrélation Wazuh, premier essai | 8 alertes individuelles pour 8 comptes distincts, aucune corrélation | Le seuil de 10 événements en 120 s dépassait la taille de la série. |
+| Corrélation Wazuh, second essai | 1 alerte après passage à 6 événements en 120 s | La règle regroupe les événements par poste. Les 578,729 ms mesurent la durée de la série, pas le délai de détection. |
+| Groupe privilégié | 1 alerte de changement | Le délai entre la modification et l’alerte reste à mesurer. |
+| Réponse à incident | Le dernier relevé montre le bit de désactivation actif. | La lecture de l’annuaire confirme l’état final du compte. |
+
+La couverture des demandes de tickets Kerberos reste à confirmer. [Consulter la synthèse des contrôles locaux][validation] et [les données de la démonstration](cases.json).
+
+[validation]: docs/local-validation.md
+
+## Lancer la démo
+
+Ouvrir `index.html` dans un navigateur ou utiliser l’image Linux AMD64 publiée sur Docker Hub. Si le dépôt est privé, se connecter avec `docker login` depuis un compte autorisé.
 
 ```bash
-docker build -t meridian-identity-security:2.0 .
-docker run --rm -p 127.0.0.1:8088:8080 meridian-identity-security:2.0
+image=seugne/meridian-identity-security@sha256:9544b4b4cc6ffd851769fc7f0b84d57d098703ddd6e62da201d198f80d333ab4
+docker pull "$image"
+docker run --rm -p 127.0.0.1:8088:8080 "$image"
 ```
 
-[Ouvrir la présentation locale](http://127.0.0.1:8088)
+[Ouvrir la présentation locale](http://127.0.0.1:8088) puis arrêter le serveur avec Ctrl+C. L’empreinte ci-dessus correspond à la version `2.0`.
 
-Cette image sert uniquement la présentation statique. Les environnements, les preuves brutes, les supports de cours et les secrets restent conservés séparément.
+L’image sert uniquement la page statique. Le dépôt contient les six études, les données de démonstration, la synthèse et les tests. Les services du laboratoire, leurs volumes, les journaux bruts et les secrets restent hors du dépôt et de l’image.
 
-## Reproduction et contrôle qualité
+## Reproduire les contrôles du dépôt
 
-Depuis la racine, Python 3 suffit pour générer la page et tester les données.
+Depuis la racine du dépôt, régénérer la page, exécuter les tests et construire l’image locale.
 
 ```bash
 python3 build.py
 python3 -m unittest discover -s tests -v
+docker build -t meridian-identity-security:local .
 ```
 
-Le workflow GitHub Actions relance les tests, construit le conteneur et compare la page servie à la version suivie dans Git. L’image ne contient que la page et son environnement d’exécution. Ce serveur de démonstration est prévu pour une utilisation locale.
+Les sept tests vérifient la génération de la page, les six fiches, leurs liens avec les données, la chronologie, le fonctionnement hors ligne, la minimisation des données et le contenu du Dockerfile. GitHub Actions compare aussi la page servie par le conteneur au fichier suivi dans Git. Ces contrôles s’exécutent sans connexion aux services IAM.
 
-Les données sont dans cases.json. Après une modification, synchroniser les fiches docs, régénérer index.html et revoir manuellement les fichiers avant publication. Les tests de minimisation ne remplacent pas une revue des secrets.
-
-## Technical Validation & Evidence
-
-| Security Control | Observed Result |
-|---|---|
-| Automated portfolio tests | 7/7 passed |
-| OpenBao ERP policy blocks | 2 → 1 |
-| Identity lifecycle functions | 14 |
-| Modified Python functions | 2 |
-| Individual authentication failures detected | 8/8 |
-| Correlation alerts before tuning | 0 |
-| Correlation alerts after tuning | 1 |
-| Privileged group change detection | Confirmed |
-| Account deactivation | Verified |
-
-[View detailed technical evidence][validation]
-
-[validation]: docs/local-validation.md
-
-## Technology Stack
-
-- Active Directory / Samba
-- Keycloak / OpenID Connect / SAML
-- OpenBao / PostgreSQL
-- Python / Bash
-- Wazuh SIEM
-- Docker / Docker Compose
-- GitHub Actions
+Après une modification de `cases.json`, mettre à jour les fiches concernées, régénérer `index.html` et relire les fichiers avant publication.
