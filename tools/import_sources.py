@@ -1,7 +1,7 @@
 """Préparer les sources défensives depuis WSL, sans exécuter le code du labo.
 
 python3 tools/import_sources.py
-python3 tools/import_sources.py --integrer DOSSIER_RELU
+python3 tools/import_sources.py --integrer DOSSIER_RELU [--anonymiser]
 
 Le premier passage crée une copie privée hors du dépôt. Relire les fichiers
 et retirer les données sensibles dans cette copie. La détection automatique
@@ -29,6 +29,37 @@ PATTERN = re.compile(
     r"""["']?\s*[:=]\s*["']?[\w./+-]{4,}|://[^/\s]+:[^/\s]+@|gh[pousr]_|"""
     r"AKIA[A-Z0-9]{16}|/home/[\w.-]+/|[\w.+-]+@[\w.-]+\.[a-z]{2,}"
 )
+
+
+IGA = "governance/iga_lifecycle.py"
+EMAIL = re.compile(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", re.I)
+ALIAS = re.compile(r"identity-[0-9]+@example\.invalid")
+
+
+def anonymise(data):
+    """Remplacer les adresses du module IGA sans modifier les copies de revue."""
+    aliases = {}
+
+    def replace(match):
+        address = match.group()
+        if not EMAIL.fullmatch(address):
+            return address
+        if address not in aliases:
+            aliases[address] = f"identity-{len(aliases) + 1}@example.invalid"
+        return aliases[address]
+
+    result = PATTERN.sub(replace, data)
+    try:
+        ast.parse(result)
+    except SyntaxError:
+        raise SystemExit("Vérifier la syntaxe Python après anonymisation.") from None
+    print(f"IGA — {len(aliases)} adresse(s) distincte(s) remplacée(s).")
+    return result
+
+
+def needs_review(line, anonymised):
+    return any(not (anonymised and ALIAS.fullmatch(m.group()))
+               for m in PATTERN.finditer(line))
 
 
 def read_file(root, name):
@@ -95,7 +126,11 @@ def write_files(root, files):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--integrer", type=Path, help="copie relue et nettoyée")
+    parser.add_argument("--anonymiser", action="store_true",
+                        help="remplacer les adresses du module IGA à l'import")
     args = parser.parse_args()
+    if args.anonymiser and not args.integrer:
+        parser.error("--anonymiser exige --integrer")
     home = Path.home().resolve()
     repo = Path(__file__).resolve().parents[1]
     if args.integrer:
@@ -110,6 +145,8 @@ def main():
         write_files(root, files)
         print(f"Dossier de revue — {root}")
 
+    if args.anonymiser:
+        files[IGA] = anonymise(files[IGA])
     flagged = False
     for name, data in files.items():
         if name.endswith(".xml"):
@@ -118,7 +155,7 @@ def main():
                 print(f"XML à vérifier — {name} — {problem}")
                 flagged = True
         lines = [str(n) for n, line in enumerate(data.splitlines(), 1)
-                 if PATTERN.search(line)]
+                 if needs_review(line, args.anonymiser and name == IGA)]
         flagged |= bool(lines)
         print(name, "— lignes à vérifier", ", ".join(lines) or "aucune signalée")
     if not args.integrer:
