@@ -15,3 +15,18 @@
 !/.github/
 !/.github/workflows/
 !/.github/workflows/check.yml
+
+# Sources défensives sélectionnées explicitement
+!/tools/
+!/tools/import_sources.py
+!/sources/
+!/sources/openbao/
+!/sources/governance/
+!/sources/wazuh/
+!/sources/openbao/erp-initial.hcl
+!/sources/openbao/erp-corrected.hcl
+!/sources/openbao/finance.hcl
+!/sources/governance/iga_lifecycle.py
+!/sources/governance/verifier_tp5.py
+!/sources/wazuh/local_rules.xml
+!/sources/wazuh/local_decoder.xml
