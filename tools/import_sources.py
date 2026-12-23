@@ -36,6 +36,52 @@ EMAIL = re.compile(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", re.I)
 ALIAS = re.compile(r"identity-[0-9]+@example\.invalid")
 
 
+def clean_commands(data, *, strict=False):
+    """Assainir les arguments du module de démonstration sans le lancer."""
+    lines = data.splitlines(keepends=True)
+    edits = []
+    ldap = joins = 0
+
+    def change(node, value):
+        if node.lineno != node.end_lineno:
+            raise SystemExit("Argument multiligne à examiner.")
+        edits.append((node.lineno - 1, node.col_offset, node.end_col_offset, value))
+
+    for node in ast.walk(ast.parse(data)):
+        if not isinstance(node, (ast.List, ast.Tuple)):
+            continue
+        args = node.elts
+        values = [getattr(x, "value", None) if isinstance(x, ast.Constant)
+                  else None for x in args]
+        if "ldapsearch" in values and "-w" in values:
+            pos = values.index("-w")
+            if pos + 1 >= len(args) or not isinstance(values[pos + 1], str):
+                raise SystemExit("Argument LDAP à examiner.")
+            change(args[pos], '"-y"')
+            change(args[pos + 1], '"/run/secrets/meridian_ldap"')
+            ldap += 1
+        if "samba-tool" in values:
+            start = values.index("samba-tool")
+            if values[start:start + 3] == ["samba-tool", "user", "create"]:
+                pos = start + 4
+                if values[pos:pos + 1] == ["--random-password"]:
+                    continue
+                if pos >= len(args) or not isinstance(values[pos], str) or values[pos].startswith("-"):
+                    raise SystemExit("Création de compte à examiner.")
+                change(args[pos], '"--random-password"')
+                joins += 1
+    if strict and (ldap, joins) != (2, 1):
+        raise SystemExit("Le fichier diffère de la version examinée. Aucun envoi.")
+    for row, start, end, value in sorted(edits, reverse=True):
+        raw = lines[row].encode()
+        lines[row] = (raw[:start] + value.encode() + raw[end:]).decode()
+    result = "".join(lines)
+    ast.parse(result)
+    if edits:
+        print(f"Arguments corrigés — LDAP {ldap}, création de compte {joins}.")
+    return result
+
+
 def anonymise(data):
     """Remplacer les adresses du module IGA sans modifier les copies de revue."""
     aliases = {}
@@ -48,7 +94,7 @@ def anonymise(data):
             aliases[address] = f"identity-{len(aliases) + 1}@example.invalid"
         return aliases[address]
 
-    result = PATTERN.sub(replace, data)
+    result = clean_commands(PATTERN.sub(replace, data))
     try:
         ast.parse(result)
     except SyntaxError:
@@ -147,6 +193,8 @@ def main():
 
     if args.anonymiser:
         files[IGA] = anonymise(files[IGA])
+    if args.integrer and clean_commands(files[IGA]) != files[IGA]:
+        raise SystemExit("Arguments sensibles détectés. Utiliser --anonymiser.")
     flagged = False
     for name, data in files.items():
         if name.endswith(".xml"):
