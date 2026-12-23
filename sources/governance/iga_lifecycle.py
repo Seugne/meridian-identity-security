@@ -1,17 +1,8 @@
 #!/usr/bin/env python3
-"""
-iga_lifecycle.py — mostly given, working script.
+"""Identity lifecycle and access reviews for the Meridian lab.
 
-The joiner/mover/leaver lifecycle, the reports, and the logging are
-given, same as every other TP: read them, run them, test them, don't
-rewrite them. Two pieces are left for you to write: `effective_groups`
-(R7) and `apply_review_decisions` (R6). The script always runs end to
-end, nothing crashes, those two just do nothing useful yet, so R6 and
-R7's tests will come back wrong/incomplete until you write them. Each
-has the objective and the logic already explained in its own
-docstring and in the README. You're writing the "how", not inventing
-the "what" or "why".
-"""
+Adapted from the academic starter project. This module can modify directory
+accounts and group memberships. The published LDAP identity is a placeholder."""
 import csv
 import subprocess
 from datetime import date, datetime
@@ -142,8 +133,7 @@ def apply_mover(row, username, acc, correct_group):
 
 
 def apply_leaver(row, username, acc):
-    """Leaver: disable + strip every group. Not deleted — the lecture's
-    own rule is disable now, delete later."""
+    """Disable the departing account and remove its group memberships."""
     for g in acc["groups"]:
         subprocess.run(["docker", "exec", "dc01", "samba-tool", "group", "removemembers", g, username], check=True)
     subprocess.run(["docker", "exec", "dc01", "samba-tool", "user", "disable", username], check=True)
@@ -152,9 +142,7 @@ def apply_leaver(row, username, acc):
 
 # --- Phase 3: govern ---------------------------------------------------
 def ad_group_parents(group):
-    """A group can itself be a member of another group. This queries
-    one group's OWN memberOf, same idea as ad_list_accounts() but for
-    a group instead of a person. Given, you don't need to touch this."""
+    """Read the direct parent groups of a directory group."""
     out = subprocess.run(
         ["docker", "exec", "dc01", "ldapsearch", "-x", "-H", "ldap://localhost:389",
          "-D", "identity-1@example.invalid", "-y", "/run/secrets/meridian_ldap",
@@ -166,30 +154,7 @@ def ad_group_parents(group):
 
 
 def effective_groups(direct_groups):
-    """R7, write this: resolve NESTED group membership, not just
-    direct membership.
-
-    Objective: jmoreau's `memberOf` only ever lists Finance-ReadOnly
-    directly, never Domain Admins. He's a Domain Admin anyway, because
-    Finance-ReadOnly is ITSELF a member of Domain Admins, one level up.
-    A flat memberOf check on the person misses this entirely, same
-    reason TP1 needed BloodHound instead of a plain directory query.
-
-    Logic: start from `direct_groups`. For each group in there, use
-    ad_group_parents(group) (given, above) to get the groups THAT
-    group belongs to. Add any new ones to your result and keep walking
-    up from them too, until no group gives you a parent you haven't
-    already seen. This is a walk up a membership graph, the same shape
-    as walking up a folder tree to the root.
-
-    Return: a set of every group name reachable this way, direct or
-    nested, including the ones in `direct_groups` itself.
-
-    As shipped below, this only returns the direct groups, it doesn't
-    walk up at all. That's the naive version the lecture warns about,
-    not a working answer: check_sod() below will run fine but won't
-    find jmoreau/slaurent until you fix this.
-    """
+    """Resolve direct and transitive memberships, visiting each group at most once."""
     # R7: traversal of direct and nested memberships, cycle-safe.
     groups = set(direct_groups)
     pending = list(groups)
@@ -203,9 +168,7 @@ def effective_groups(direct_groups):
 
 
 def check_sod(ad_accounts, forbidden_pairs=FORBIDDEN_PAIRS):
-    """Flags any account holding BOTH halves of a forbidden pair,
-    using effective_groups() above. Given, don't need to touch this,
-    but it's only as correct as effective_groups() is."""
+    """Report conflicting entitlements, including inherited memberships."""
     violations = []
     for user, acc in ad_accounts.items():
         eff = effective_groups(acc["groups"])
@@ -238,29 +201,7 @@ def generate_manager_reviews(hr_rows, ad_accounts):
 
 
 def apply_review_decisions(decisions_path="decisions.csv"):
-    """R6, write this: enforce a manager's access-review decision for
-    real, not just record it.
-
-    Objective: a manager reviews generate_manager_reviews()'s output
-    and decides keep/remove per entitlement. That decision has to
-    become an actual AD group removal, not stay a note in a file.
-
-    Logic: decisions.csv has columns Username,Group,Decision. Read it
-    (csv.DictReader, same pattern as read_hr_csv() above). For every
-    row where Decision is "remove" (case-insensitive, strip whitespace):
-    run `samba-tool group removemembers <Group> <Username>` the same
-    way apply_mover()/apply_leaver() above call samba-tool, then call
-    log_action(username, "review-removed", a short reason). Rows
-    marked "keep" do nothing.
-
-    Return: the list of decision rows you actually applied (the
-    "remove" ones).
-
-    As shipped below, this reads the file and does nothing with it,
-    that's the gap: decisions.csv says to remove jmoreau's
-    Finance-ReadOnly, but nothing acts on it until you fill in the
-    loop.
-    """
+    """Apply pending removals once and return the decisions actually enforced."""
     try:
         with open(decisions_path, newline="") as f:
             decisions = list(csv.DictReader(f))
@@ -291,7 +232,7 @@ def apply_review_decisions(decisions_path="decisions.csv"):
 # --- Phase 4: measure and prove --------------------------------------------
 def generate_report(before, after, sod_violations, touched):
     lines = [
-        "=== TP5 IGA report ===",
+        "=== Meridian identity governance report ===",
         f"Orphans before: {len(before['orphans'])} | after: {len(after['orphans'])}",
         f"SoD violations: {len(sod_violations)} -> {[v[0] for v in sod_violations]}",
         f"Accounts touched by the lifecycle run: {len(touched)} -> {touched}",

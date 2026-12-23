@@ -20,7 +20,7 @@ FILES = {
     "openbao/erp-corrected.hcl": "policies/erp-app.corrected.hcl",
     "openbao/finance.hcl": "policies/finance-app.hcl",
     "governance/iga_lifecycle.py": "tp5/iga_lifecycle.py",
-    "governance/verifier_tp5.py": "tp5/verifier_tp5.py",
+    "governance/verify_lifecycle.py": None,
     "wazuh/local_rules.xml": "tp6/rules/local_rules.xml",
     "wazuh/local_decoder.xml": "tp6/decoders/local_decoder.xml",
 }
@@ -186,11 +186,15 @@ def main():
         files = {name: read_file(root, name) for name in FILES}
     else:
         lab = home / "labs/meridian-iam"
-        files = {name: read_file(lab, src) for name, src in FILES.items()}
+        files = {name: (read_file(lab, src) if src else read_file(repo / "sources", name))
+                 for name, src in FILES.items()}
         root = Path(tempfile.mkdtemp(prefix="meridian-review-", dir=home))
         write_files(root, files)
         print(f"Dossier de revue — {root}")
 
+    verifier = "governance/verify_lifecycle.py"
+    if files[verifier] != read_file(repo / "sources", verifier):
+        raise SystemExit("Conserver le vérificateur générique du dépôt.")
     if args.anonymiser:
         files[IGA] = anonymise(files[IGA])
     if args.integrer and clean_commands(files[IGA]) != files[IGA]:

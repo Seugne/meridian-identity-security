@@ -27,6 +27,12 @@
 !/sources/openbao/erp-corrected.hcl
 !/sources/openbao/finance.hcl
 !/sources/governance/iga_lifecycle.py
-!/sources/governance/verifier_tp5.py
+!/sources/governance/verify_lifecycle.py
 !/sources/wazuh/local_rules.xml
 !/sources/wazuh/local_decoder.xml
+
+!/tests/test_sources.py
+!/docs/architecture/
+!/docs/architecture/meridian.svg
+!/docs/architecture/meridian.drawio
+!/CHANGELOG.md

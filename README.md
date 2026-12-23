@@ -1,38 +1,20 @@
 # Meridian | Identity Security
 
-Étude de cas réalisée dans un laboratoire académique isolé à ECE Paris. Comment suivre un droit depuis son attribution dans l’annuaire jusqu’à sa révocation vérifiée après incident ?
+[![Architecture IAM de Meridian. Samba AD et Catalex alimentent Keycloak pour les accès ERP et Finance. OpenBao distribue les identifiants PostgreSQL. Wazuh supervise les événements de l’annuaire.](docs/architecture/meridian.svg)](docs/architecture/meridian.svg)
 
-**Alain Beaudry Seugne Kamdem** · M2 Cybersécurité
+[Vue agrandie](docs/architecture/meridian.svg) · [Source draw.io](docs/architecture/meridian.drawio) · [Preuves du laboratoire][validation] · [Lancer la démo](#lancer-la-démo) · [Tests automatisés](https://github.com/Seugne/meridian-identity-security/actions)
 
-**Résultat du laboratoire.** Wazuh a enregistré huit échecs individuels sans déclencher de corrélation lors du premier essai. Après réglage, une alerte a regroupé six événements. Le journal de réponse a ensuite annoncé une désactivation alors que le compte était encore actif. La vérification finale a porté sur l’état du compte dans l’annuaire.
+**Alain Beaudry Seugne Kamdem** · M2 Cybersécurité, ECE Paris · Laboratoire isolé
 
-[Résultats et limites](#résultats-et-limites) · [Lancer la démo](#lancer-la-démo) · [Exécutions GitHub Actions](../../actions)
+## Suivre un droit jusqu’à sa révocation
 
-![Interface de démonstration](docs/preview.png)
+Un journal annonçait la désactivation d’un compte. Dans Samba AD, le compte était encore actif. Deux lectures ultérieures ont confirmé sa désactivation. Ce cas illustre la question qui relie les six études de Meridian. Comment vérifier qu’une décision d’accès a bien pris effet ?
 
-## Démo en 90 secondes
+Le schéma rassemble les flux logiques étudiés au fil des exercices. Les flèches indiquent la circulation des identités, des données et des événements. Elles ne décrivent ni l’ouverture des connexions réseau ni un déploiement simultané de tous les services.
 
-1. **Annuaire** — comparer deux chemins d’accès fictifs et expliquer le risque lié aux groupes imbriqués.
-2. **Gouvernance** — comparer les deux passages de la synchronisation RH. Le second laisse l’état inchangé.
-3. **Détection** — lire la chronologie, puis comparer le journal initial et l’état final. Une entrée de journal ne prouve pas qu’une révocation a réussi.
-
-La série de six horodatages relatifs provient d’une même alerte Wazuh du laboratoire. Les 578,729 ms séparent le premier et le dernier événement. La règle regroupe par poste. Elle ne mesure pas directement le nombre de comptes distincts. Les scénarios indiqués comme fictifs illustrent des décisions de contrôle. Aucun annuaire actif n’est requis.
-
-## Architecture fonctionnelle
-
-Samba AD porte les identités internes. Keycloak fédère les applications et les identités partenaires. OpenBao gère les secrets privilégiés. Le rapprochement RH alimente la revue des droits. Wazuh centralise les événements collectés.
-
-~~~mermaid
-flowchart TD
-    AD[Samba AD] -->|Identités internes| KC[Keycloak]
-    P[Partenaire] -->|Fédération OIDC| KC
-    KC -->|OIDC| ERP[Application ERP]
-    KC -->|SAML| FIN[Application Finance]
-    RH[Fichier RH] --> IGA[Revue des habilitations]
-    IGA -->|Mises à jour| AD
-    AD -->|Journaux Samba| W[Wazuh]
-    BAO[OpenBao] -->|Identifiants PostgreSQL| ERP
-~~~
+- **Accès interne et partenaire** — Keycloak relie Samba AD et le fournisseur partenaire aux applications. L’ERP utilise OIDC, Finance utilise SAML. Le MFA dépend du rôle.
+- **Accès aux données** — la politique ERP corrigée limite la lecture au chemin du rôle PostgreSQL. Les appartenances aux groupes restent gérées dans l’annuaire.
+- **Supervision** — l’agent du contrôleur de domaine transmet les journaux Samba et les changements de groupe relevés périodiquement. Wazuh distingue les événements individuels des alertes corrélées.
 
 ## Études de cas
 
@@ -48,10 +30,10 @@ flowchart TD
 | Domaine | Fichiers à examiner | Point de contrôle |
 |---|---|---|
 | OpenBao | [ERP avant](sources/openbao/erp-initial.hcl) · [ERP après](sources/openbao/erp-corrected.hcl) · [Finance](sources/openbao/finance.hcl) | La correction retire la lecture de `meridian-ad/data/*` et conserve la lecture de `database/creds/svc-erp-role`. D’autres politiques peuvent influer sur les droits effectifs. |
-| Gouvernance | [Cycle de vie](sources/governance/iga_lifecycle.py) · [Vérification](sources/governance/verifier_tp5.py) | Suivre les décisions de revue et comparer les appartenances directes et indirectes. |
+| Gouvernance | [Cycle de vie](sources/governance/iga_lifecycle.py) · [Vérification](sources/governance/verify_lifecycle.py) | Suivre les décisions de revue et comparer les appartenances directes et indirectes. |
 | Wazuh | [Décodeur Samba](sources/wazuh/local_decoder.xml) · [Règles](sources/wazuh/local_rules.xml) | Suivre le lien entre la règle individuelle `100101` et la corrélation `100102`. La règle `100100` traite les changements du groupe privilégié. |
 
-Les scripts Python sont des copies adaptées pour la lecture. Le module de gouvernance peut modifier l’annuaire. Son exécution suppose un laboratoire isolé, le conteneur `dc01`, des fichiers RH et de décisions, une identité de liaison configurée et un fichier de secret LDAP accessible dans le conteneur sous `/run/secrets/meridian_ldap`. L’adresse de liaison publiée est fictive. Les tests hors ligne ne lancent aucun de ces scripts.
+Les scripts Python sont des copies adaptées pour la lecture. Le module de gouvernance peut modifier l’annuaire. Son exécution suppose un laboratoire isolé, le conteneur `dc01`, des fichiers RH et de décisions, une identité de liaison configurée et un fichier de secret LDAP accessible dans le conteneur sous `/run/secrets/meridian_ldap`. L’adresse de liaison publiée est fictive. Le vérificateur lit les comptes et les résultats attendus dans un fichier JSON privé fourni en argument, conservé hors du dépôt. Les tests hors ligne ne lancent aucun de ces scripts.
 
 ## Résultats et limites
 
@@ -59,7 +41,7 @@ Les trois premières fiches présentent les constats et les objectifs de contrô
 
 | Contrôle | Observation | Interprétation |
 |---|---|---|
-| Politique ERP dans OpenBao | 2 blocs de chemin avant correction, 1 après | Il reste à comparer les chemins et les capacités pour établir les droits effectifs. |
+| Politique ERP dans OpenBao | Le droit de lecture sur le chemin générique de l’annuaire a été retiré. | La revue porte sur cette politique. Le cumul des autres droits reste à établir. |
 | Synchronisation RH | Le second passage sur les mêmes données n’a ajouté aucune action. | Ce résultat documente l’idempotence sur le scénario testé. |
 | Corrélation Wazuh, premier essai | 8 alertes individuelles pour 8 comptes distincts, aucune corrélation | Le seuil de 10 événements en 120 s dépassait la taille de la série. |
 | Corrélation Wazuh, second essai | 1 alerte après passage à 6 événements en 120 s | La règle regroupe les événements par poste. Les 578,729 ms mesurent la durée de la série, pas le délai de détection. |
@@ -69,6 +51,16 @@ Les trois premières fiches présentent les constats et les objectifs de contrô
 La couverture des demandes de tickets Kerberos reste à confirmer. [Consulter la synthèse des contrôles locaux][validation] et [les données de la démonstration](cases.json).
 
 [validation]: docs/local-validation.md
+
+## Démo en 90 secondes
+
+1. **Annuaire** — comparer deux chemins d’accès fictifs et expliquer le risque lié aux groupes imbriqués.
+2. **Gouvernance** — comparer les deux passages de la synchronisation RH. Le second laisse l’état inchangé.
+3. **Détection** — lire la chronologie, puis comparer le journal initial et l’état final. Une entrée de journal ne prouve pas qu’une révocation a réussi.
+
+La série de six horodatages relatifs provient d’une même alerte Wazuh du laboratoire. Les 578,729 ms séparent le premier et le dernier événement. La règle regroupe par poste. Elle ne mesure pas directement le nombre de comptes distincts. Les scénarios indiqués comme fictifs illustrent des décisions de contrôle. Aucun annuaire actif n’est requis.
+
+![Interface de démonstration](docs/preview.png)
 
 ## Lancer la démo
 
