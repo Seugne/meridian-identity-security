@@ -1,0 +1,40 @@
+<group name="local,">
+
+  <!-- R6: Domain Admins membership change, caught by the polling
+       wodle's DA_GROUP_CHANGE line, not by native Samba audit logging
+       (dsdb_audit/dsdb_json_audit exist as recognized debug classes
+       in this Samba build but never fire for directory writes, tried
+       via samba-tool, ldapmodify, and at raised debug level, from
+       three separate log destinations — a confirmed, real gap). -->
+  <rule id="100100" level="12">
+    <match>DA_GROUP_CHANGE</match>
+    <description>Domain Admins group membership changed</description>
+    <group>privilege_escalation,</group>
+  </rule>
+
+  <!-- R2/R4: one failed SMB2 logon. Base classification rule that
+       the spraying correlation rule below counts occurrences of. -->
+  <rule id="100101" level="5">
+    <decoded_as>samba-json</decoded_as>
+    <field name="Authentication.eventId">^4625$</field>
+    <description>Samba SMB2 logon failure for $(Authentication.clientAccount)</description>
+    <group>authentication_failed,</group>
+  </rule>
+
+  <!-- R2/R4: password spraying. Groups failures by workstation, not
+       remoteAddress — remoteAddress carries the ephemeral TCP source
+       port (ipv4:x.x.x.x:PORT), which is different on every
+       connection, so same_field on it never groups anything. The
+       NetBIOS workstation name stays constant across a spray from one
+       machine, which is what same_field actually needs: an identical
+       string across matches, not just "same host" in spirit.
+       Threshold ships at 10, deliberately too loose to catch the
+       8-account demo spray — lowering it is the Tune step. -->
+  <rule id="100102" level="10" frequency="6" timeframe="120">
+    <if_matched_sid>100101</if_matched_sid>
+    <same_field>Authentication.workstation</same_field>
+    <description>Possible password spraying from workstation $(Authentication.workstation)</description>
+    <group>attack,authentication_failures,</group>
+  </rule>
+
+</group>

@@ -1,0 +1,12 @@
+<!--
+  Decodes Samba's structured auth JSON (auth_json_audit) lines in
+  log.smbd. The line is indented with two leading spaces (Samba's own
+  formatting for this debug class), which is why the default Wazuh
+  "json" decoder (etc/ruleset/decoders/0006-json_decoders.xml, requires
+  the line to start with no leading whitespace) never matches it, and
+  why this file exists instead of relying on the built-in one.
+-->
+<decoder name="samba-json">
+  <prematch>^  {"timestamp"</prematch>
+  <plugin_decoder>JSON_Decoder</plugin_decoder>
+</decoder>
