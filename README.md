@@ -22,6 +22,18 @@ La série de six horodatages relatifs provient d’une même alerte Wazuh du lab
 
 Samba AD porte les identités internes. Keycloak fédère les applications et les identités partenaires. OpenBao gère les secrets privilégiés. Le rapprochement RH alimente la revue des droits. Wazuh centralise les événements collectés.
 
+~~~mermaid
+flowchart TD
+    AD[Samba AD] -->|Identités internes| KC[Keycloak]
+    P[Partenaire] -->|Fédération OIDC| KC
+    KC -->|OIDC| ERP[Application ERP]
+    KC -->|SAML| FIN[Application Finance]
+    RH[Fichier RH] --> IGA[Revue des habilitations]
+    IGA -->|Mises à jour| AD
+    AD -->|Journaux Samba| W[Wazuh]
+    BAO[OpenBao] -->|Identifiants PostgreSQL| ERP
+~~~
+
 ## Études de cas
 
 1. [Audit des identités Active Directory](docs/directory-audit.md) — Samba AD · inventaire LDAP
@@ -30,6 +42,16 @@ Samba AD porte les identités internes. Keycloak fédère les applications et le
 4. [Gestion des accès privilégiés](docs/privileged-access.md) — OpenBao · PostgreSQL
 5. [Gouvernance du cycle de vie](docs/identity-governance.md) — Python · rapprochement RH · séparation des tâches
 6. [Détection et réponse à incident](docs/security-monitoring.md) — Wazuh · Samba · journalisation
+
+## Sources du laboratoire
+
+| Domaine | Fichiers à examiner | Point de contrôle |
+|---|---|---|
+| OpenBao | [ERP avant](sources/openbao/erp-initial.hcl) · [ERP après](sources/openbao/erp-corrected.hcl) · [Finance](sources/openbao/finance.hcl) | La correction retire la lecture de `meridian-ad/data/*` et conserve la lecture de `database/creds/svc-erp-role`. D’autres politiques peuvent influer sur les droits effectifs. |
+| Gouvernance | [Cycle de vie](sources/governance/iga_lifecycle.py) · [Vérification](sources/governance/verifier_tp5.py) | Suivre les décisions de revue et comparer les appartenances directes et indirectes. |
+| Wazuh | [Décodeur Samba](sources/wazuh/local_decoder.xml) · [Règles](sources/wazuh/local_rules.xml) | Suivre le lien entre la règle individuelle `100101` et la corrélation `100102`. La règle `100100` traite les changements du groupe privilégié. |
+
+Les scripts Python sont des copies adaptées pour la lecture. Le module de gouvernance peut modifier l’annuaire. Son exécution suppose un laboratoire isolé, le conteneur `dc01`, des fichiers RH et de décisions, une identité de liaison configurée et un fichier de secret LDAP accessible dans le conteneur sous `/run/secrets/meridian_ldap`. L’adresse de liaison publiée est fictive. Les tests hors ligne ne lancent aucun de ces scripts.
 
 ## Résultats et limites
 
@@ -60,7 +82,7 @@ docker run --rm -p 127.0.0.1:8088:8080 "$image"
 
 [Ouvrir la présentation locale](http://127.0.0.1:8088) puis arrêter le serveur avec Ctrl+C. L’empreinte ci-dessus correspond à la version `2.0`.
 
-L’image sert uniquement la page statique. Le dépôt contient les six études, les données de démonstration, la synthèse et les tests. Les services du laboratoire, leurs volumes, les journaux bruts et les secrets restent hors du dépôt et de l’image.
+L’image sert uniquement la page statique. Le dépôt contient les sept sources ci-dessus, les six études, les données de démonstration, la synthèse et les tests. Les services du laboratoire, leurs volumes, les journaux bruts et les secrets restent hors du dépôt et de l’image.
 
 ## Reproduire les contrôles du dépôt
 
@@ -72,6 +94,6 @@ python3 -m unittest discover -s tests -v
 docker build -t meridian-identity-security:local .
 ```
 
-Les sept tests vérifient la génération de la page, les six fiches, leurs liens avec les données, la chronologie, le fonctionnement hors ligne, la minimisation des données et le contenu du Dockerfile. GitHub Actions compare aussi la page servie par le conteneur au fichier suivi dans Git. Ces contrôles s’exécutent sans connexion aux services IAM.
+Les sept tests de la démonstration vérifient la génération de la page, les six fiches, leurs liens avec les données, la chronologie, le fonctionnement hors ligne, la minimisation des données et le contenu du Dockerfile. [Quatre tests supplémentaires](tests/test_sources.py) vérifient les sept fichiers attendus, la syntaxe Python et XML, certains motifs de secrets, la politique ERP corrigée et les paramètres Wazuh. GitHub Actions compare aussi la page servie par le conteneur au fichier suivi dans Git. Ces contrôles s’exécutent sans connexion aux services IAM.
 
 Après une modification de `cases.json`, mettre à jour les fiches concernées, régénérer `index.html` et relire les fichiers avant publication.
